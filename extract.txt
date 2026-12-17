@@ -1,0 +1,20 @@
+# Reproducible extraction procedure for TDS 2026 Sep GA6 Q2
+# Note: Pass the chart page URL via CHART_URL env var; no credentials or emails are stored here.
+import json, os, re
+from playwright.sync_api import sync_playwright
+
+url = os.environ["CHART_URL"]
+with sync_playwright() as p:
+    browser = p.chromium.launch(headless=True)
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    page.goto(url, wait_until="networkidle")
+    html = page.content()
+    m = re.search(r"const \{type,points\}=(\{.*?\});", html)
+    data = json.loads(m.group(1))
+    cards = [
+        f"<div><span>{pt['label']}</span><img src='{pt['image']}' style='height:99px;image-rendering:pixelated'/></div>"
+        for pt in data["points"]
+    ]
+    page.set_content("<html><body>" + "".join(cards) + "</body></html>")
+    page.screenshot(path="digits_sheet.png", full_page=True)
+    browser.close()
